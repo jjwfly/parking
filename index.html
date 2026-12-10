@@ -95,7 +95,6 @@ ol{margin:6px 0;padding-left:22px}li{margin:3px 0}
     <div id="hud"><b id="lvname">주차 연습장</b><span id="scr">긁힘 0</span></div>
     <div id="btns">
       <button class="tb" id="bView">하늘뷰: 내 차 기준</button>
-      <button class="tb" id="bBig">운전석 크게</button>
       <button class="tb" id="bRe">다시</button>
       <button class="tb" id="bMenu">단계</button>
     </div>
@@ -224,7 +223,7 @@ const keys={},STKEY='parking-stars-v1';
 let stars={};try{stars=JSON.parse(localStorage.getItem(STKEY)||'{}')}catch(e){}
 const delta=wh=>-wh/WMAX*MAXD;
 function load(i){LI=i;LV=LEVELS[i].make();LV.obs.forEach(o=>o.poly=rectPoly(o));build3D(LV);HU=!!LV.hu;reset();uiView()}
-function reset(){S={...LV.start,v:0,wheel:0,gear:'P',brake:false,gas:false,scr:0,sw:0,t:0,reached:false,lastDir:null};HIST=[];PV=calcPV();uiGear()}
+function reset(){S={...LV.start,v:0,wheel:0,gear:'P',brake:false,gas:false,hold:false,scr:0,sw:0,t:0,reached:false,lastDir:null};HIST=[];PV=calcPV();uiGear()}
 function calcPrev(dir,p0){const d=delta(p0.wheel);let p={x:p0.x,y:p0.y,th:p0.th};const tr=[[],[],[]],idx=dir<0?[0,3,d<0?2:1]:[1,2,d<0?0:3];let hit=null,end=p;
   for(let s=0;s<=6.01;s+=0.15){if(s>0)p=adv(p,dir*0.15,d);const P=rectPoly(myRect(p));idx.forEach((k,j)=>tr[j].push(P[k]));end=p;if(s>0){const o=hitObs(P,LV.obs);if(o){hit={o,p,dist:s};break}}}
   return{tr,end,hit,straight:Math.abs(d)<0.04}}
@@ -232,8 +231,10 @@ function calcPV(){return{R:calcPrev(-1,S),D:calcPrev(1,S)}}
 function update(dt){
   if(keys.ArrowLeft)S.wheel=clamp(S.wheel-400*dt,-WMAX,WMAX);if(keys.ArrowRight)S.wheel=clamp(S.wheel+400*dt,-WMAX,WMAX);
   const brake=S.brake||keys.ArrowDown||keys[' '],gas=S.gas||keys.ArrowUp;let v=S.v;
+  if(gas)S.hold=false;
   if(S.gear==='P')v=0;
-  else if(brake){const k=7*dt;v=Math.abs(v)<=k?0:v-Math.sign(v)*k}
+  else if(brake){const k=7*dt;v=Math.abs(v)<=k?0:v-Math.sign(v)*k;if(v===0)S.hold=true}
+  else if(S.hold)v=0;
   else if(S.gear==='N'){const k=0.6*dt;v=Math.abs(v)<=k?0:v-Math.sign(v)*k}
   else{const tg=S.gear==='D'?(gas?2.2:0.75):(gas?-1.6:-0.6);v+=clamp(tg-v,-4*dt,1.4*dt)}
   S.v=v;
@@ -246,7 +247,7 @@ function parkState(){const sp=LV.spot,c=Math.cos(sp.a),s=Math.sin(sp.a);
   const inside=rectPoly(myRect(S)).every(q=>{const dx=q[0]-sp.x,dy=q[1]-sp.y;return Math.abs(dx*c+dy*s)<=sp.hl+0.06&&Math.abs(-dx*s+dy*c)<=sp.hw+0.06});
   const e=wrap(S.th-LV.want),deg=Math.abs(e)/D2R;return{inside,deg,ok:deg<(LV.type==='par'?6:8),wrong:Math.abs(wrap(e+PI))/D2R<25}}
 function setGear(g){if(MODE!=='play'||g===S.gear)return;
-  if(Math.abs(S.v)>0.05&&(g==='P'||(g==='R'&&S.v>0)||(g==='D'&&S.v<0)))S.v=0;
+  if(Math.abs(S.v)>0.05&&(g==='P'||(g==='R'&&S.v>0)||(g==='D'&&S.v<0))){S.v=0;S.hold=true}
   if(g==='R'||g==='D'){if(S.lastDir&&S.lastDir!==g)S.sw++;S.lastDir=g}
   S.gear=g;if(g==='P')S.v=0;uiGear()}
 function crash(q,o,P){const cp=contactPt(P,o.poly)||[(q.x+o.x)/2,(q.y+o.y)/2],c=Math.cos(q.th),s=Math.sin(q.th),dx=cp[0]-q.x,dy=cp[1]-q.y;
@@ -255,7 +256,7 @@ function crash(q,o,P){const cp=contactPt(P,o.poly)||[(q.x+o.x)/2,(q.y+o.y)/2],c=
   CRASH={pose:{...q,wheel:S.wheel},o,cp,u,w,hist,t0:performance.now(),ex:explain({u,w,gear:S.gear,wheel:S.wheel,o})};
   try{navigator.vibrate&&navigator.vibrate(150)}catch(e){}
   showCrash()}
-function rewind(){const tt=S.t-2.2;let k=HIST.length-1;while(k>0&&HIST[k].t>tt)k--;const h=HIST[k];if(h){S.x=h.x;S.y=h.y;S.th=h.th;S.wheel=h.wheel;HIST=HIST.slice(0,k+1)}S.v=0;S.gear='P';uiGear()}
+function rewind(){const tt=S.t-2.2;let k=HIST.length-1;while(k>0&&HIST[k].t>tt)k--;const h=HIST[k];if(h){S.x=h.x;S.y=h.y;S.th=h.th;S.wheel=h.wheel;HIST=HIST.slice(0,k+1)}S.v=0;S.gear='P';S.hold=true;uiGear()}
 // ----- coach -----
 let sayUntil=0,sayMsg=null;
 function say(k,t,ms){sayMsg=[k,t];sayUntil=performance.now()+ms}
@@ -283,7 +284,9 @@ function coach(){if(performance.now()<sayUntil)return sayMsg;
   if(ps.inside&&g==='P'&&!ps.ok)return['warn',`차가 ${Math.round(ps.deg)}° 비뚤어요. 살짝 나왔다가 다시 펴 보세요`];
   const pv=g==='R'?PV.R:g==='D'?PV.D:null;
   if(pv&&pv.hit&&pv.hit.dist<1.3)return['warn',`이대로 ${pv.hit.dist.toFixed(1)}m 더 가면 ${objName(pv.hit.o)}에 닿아요!`];
-  if(LV.guide&&!ps.inside){const m=guideMsg();if(m)return m}
+  const gm=LV.guide&&!ps.inside?guideMsg():null;
+  if(S.hold&&(g==='D'||g==='R')&&!(gm&&/돌리세요|기어를/.test(gm[1])))return['info','오토홀드 중이에요 · 엑셀을 살짝 누르면 출발해요'];
+  if(gm)return gm;
   if(g==='P')return['info','기어를 D(앞으로) 또는 R(뒤로)로 바꾸세요'];
   if(g==='N')return['info','N은 중립이라 힘이 없어요. D나 R을 쓰세요'];
   if(g==='R')return['info',d?`후진 · 핸들 ${d} → 꼬리가 ${d}으로 가요`:'후진 · 핸들 가운데 → 똑바로 뒤로 가요'];
@@ -382,6 +385,7 @@ function drawDriver(){const W=dv._w,H=dv._h;if(!W)return;dc.setTransform(DPR,0,0
   dc.fillStyle='#15171a';dc.fillRect(0,mh0,W,H-mh0);
   const kmh=Math.abs(S.v)*3.6;dc.font='900 14px "Gothic A1",sans-serif';dc.textAlign='center';dc.textBaseline='middle';
   dc.fillStyle=S.gear==='R'?'#ff8a3d':S.gear==='D'?'#ffd23f':'#aab';dc.fillText(`${S.gear}  ·  ${kmh<0.5?'정지':(S.v<0?'후진 ':'')+kmh.toFixed(0)+'km/h'}`,W/2,mh0+(H-mh0)/2);
+  if(S.hold&&S.gear!=='P'){dc.font='900 11px "Gothic A1",sans-serif';dc.textAlign='left';dc.fillStyle='#22b573';rr(dc,8,mh0+(H-mh0)/2-9,74,18,5);dc.fill();dc.fillStyle='#062';dc.fillStyle='#fff';dc.fillText('AUTO HOLD',13,mh0+(H-mh0)/2+1)}
   const mw=W*0.33,mh=H*0.32,my=H*0.5,rgt=S.gear==='R';
   mirror(dc,W*0.012,my,mw,mh,at(2.0,1.08,1.12),S.th+PI-0.2,8*D2R,'왼쪽 미러','body');
   mirror(dc,W-mw-W*0.012,my,mw,mh,at(2.0,-1.08,1.12),S.th+PI+0.2,(rgt?20:8)*D2R,rgt?'오른쪽 미러 (후진: 아래로)':'오른쪽 미러','body');
@@ -401,7 +405,6 @@ gEl.addEventListener('pointermove',e=>{if(e.pointerId===gid)pick(e)});
 function uiGear(){document.querySelectorAll('#gear button').forEach(b=>b.classList.toggle('on',S&&b.dataset.g===S.gear))}
 function uiView(){$('#bView').textContent=HU?'하늘뷰: 내 차 기준':'하늘뷰: 지도 고정'}
 $('#bView').onclick=()=>{HU=!HU;uiView()};
-$('#bBig').onclick=()=>{const b=$('#app').classList.toggle('big');$('#bBig').textContent=b?'하늘뷰 크게':'운전석 크게'};
 $('#bRe').onclick=()=>{if(LV){reset();MODE='play'}};
 $('#bMenu').onclick=()=>showMenu();
 addEventListener('keydown',e=>{if(MODE!=='play')return;keys[e.key]=true;const g=e.key.toUpperCase();if('PRND'.includes(g)&&g.length===1)setGear(g);if(e.key.startsWith('Arrow')||e.key===' ')e.preventDefault()});

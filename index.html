@@ -33,6 +33,10 @@ canvas{display:block}
 #tv{position:absolute;inset:0;width:100%;height:100%}
 #hud{position:absolute;left:10px;top:9px;display:flex;gap:8px;align-items:center;font-weight:900;font-size:14px;text-shadow:0 1px 3px #000;max-width:45%}
 #hud b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tmr{background:#000a;padding:2px 9px;border-radius:99px;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums;display:none}#tmr.on{display:inline}#tmr.low{background:#ff4d3d;animation:bl .5s steps(2) infinite}@keyframes bl{50%{opacity:.45}}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 12px}.seg{display:flex;background:#1f2328;border-radius:12px;padding:3px;gap:3px;border:1px solid #333a42}.seg button{border:0;background:none;border-radius:9px;min-height:38px;padding:0 14px;font-weight:900;color:#aab2bb}.seg button.on{background:var(--paint);color:#111}.ed{border:0;background:#2d3238;border-radius:9px;min-height:38px;padding:0 12px;font-weight:700;font-size:13px}
+.rec{font-size:12px;color:#c8ced5;margin-top:auto;line-height:1.5}.rec b{font-size:12px;color:var(--paint)}.lim{font-size:12px;color:#ff8a3d;font-weight:700}
+.nm{font:inherit;font-size:16px;padding:8px 12px;border-radius:10px;border:1px solid #444;background:#111;color:#fff;width:160px}
 #scr{background:#000a;padding:2px 9px;border-radius:99px;font-size:12px;white-space:nowrap}
 #btns{position:absolute;right:8px;top:6px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:55%}
 .tb{background:#000c;border:1px solid #ffffff38;border-radius:10px;padding:0 10px;height:36px;font-size:13px;font-weight:700;white-space:nowrap}
@@ -93,7 +97,7 @@ ol{margin:6px 0;padding-left:22px}li{margin:3px 0}
 <div id="app">
   <section id="topw" aria-label="하늘에서 본 시점">
     <canvas id="tv"></canvas>
-    <div id="hud"><b id="lvname">주차 연습장</b><span id="scr">긁힘 0</span></div>
+    <div id="hud"><b id="lvname">주차 연습장</b><span id="scr">긁힘 0</span><span id="tmr"></span></div>
     <div id="btns">
       <button class="tb" id="bView">하늘뷰: 내 차 기준</button>
       <button class="tb" id="bRe">다시</button>
@@ -222,8 +226,14 @@ const ro=new ResizeObserver(()=>{fit(tv);fit(dv);const rc=$('#rc');if(rc)fit(rc)
 let LV=null,LI=0,S=null,MODE='menu',HU=true,HIST=[],CRASH=null,PV=null;
 const keys={},STKEY='parking-stars-v1';
 let stars={};try{stars=JSON.parse(localStorage.getItem(STKEY)||'{}')}catch(e){}
+const TL=[45,50,55,60,70,40,50,80,70,90],PEN=10;
+let PL={names:['아내','남편'],cur:0,ch:false},REC={};
+try{PL=Object.assign(PL,JSON.parse(localStorage.getItem('parking-players-v1')||'{}'));REC=JSON.parse(localStorage.getItem('parking-rec-v1')||'{}')}catch(e){}
+const savePL=()=>{try{localStorage.setItem('parking-players-v1',JSON.stringify(PL));localStorage.setItem('parking-rec-v1',JSON.stringify(REC))}catch(e){}};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const left=()=>TL[LI]-S.t-PEN*S.scr;
 const delta=wh=>-wh/WMAX*MAXD;
-function load(i){LI=i;LV=LEVELS[i].make();LV.obs.forEach(o=>o.poly=rectPoly(o));build3D(LV);HU=!!LV.hu;reset();uiView()}
+function load(i){LI=i;LV=LEVELS[i].make();if(PL.ch)LV.guide=null;LV.obs.forEach(o=>o.poly=rectPoly(o));build3D(LV);HU=!!LV.hu;reset();uiView()}
 function reset(){S={...LV.start,v:0,wheel:0,gear:'P',brake:false,gas:false,hold:false,scr:0,sw:0,t:0,reached:false,lastDir:null};HIST=[];PV=calcPV();uiGear()}
 function calcPrev(dir,p0){const d=delta(p0.wheel);let p={x:p0.x,y:p0.y,th:p0.th};const tr=[[],[],[]],idx=dir<0?[0,3,d<0?2:1]:[1,2,d<0?0:3];let hit=null,end=p;
   for(let s=0;s<=6.01;s+=0.15){if(s>0)p=adv(p,dir*0.15,d);const P=rectPoly(myRect(p));idx.forEach((k,j)=>tr[j].push(P[k]));end=p;if(s>0){const o=hitObs(P,LV.obs);if(o){hit={o,p,dist:s};break}}}
@@ -415,7 +425,8 @@ let lastC='';
 function uiFrame(){$('#wsvg').style.transform=`rotate(${S.wheel}deg)`;const t=Math.abs(S.wheel)/360,d=dirOf(S.wheel);
   $('#wlab').textContent=!d?'핸들 가운데':Math.abs(S.wheel)>=WMAX-2?`${d} 끝까지`:`${d} ${t.toFixed(1)}바퀴`;
   const[k,m]=coach(),key=k+m;if(key!==lastC){lastC=key;const el=$('#coach');el.className=k;el.textContent=m}
-  $('#scr').textContent=`긁힘 ${S.scr}`;
+  $('#scr').textContent=PL.ch&&S.scr?`긁힘 ${S.scr} (−${S.scr*PEN}초)`:`긁힘 ${S.scr}`;
+  {const el=$('#tmr');if(PL.ch){const l=Math.max(0,left());el.className=l<=10?'on low':'on';el.textContent=`남은 시간 ${l.toFixed(1)}초`}else el.className=''}
   $('#lgO').textContent=S.gear==='D'?'안쪽 뒷부분이 지나는 길':'앞머리가 휘는 길'}
 // ----- overlays -----
 const ov=$('#ov');
@@ -423,10 +434,21 @@ const tagOf=t=>t==='rev'?'<span class="tag t-rev">후진</span>':t==='fwd'?'<spa
 const typeOf=i=>i===8||i===9?'par':i===5||i===6?'fwd':'rev';
 const starStr=n=>'★'.repeat(n)+`<s>${'★'.repeat(3-n)}</s>`;
 function showMenu(){MODE='menu';ov.className='show';
+  const N=PL.names.map(esc),recOf=i=>{const r=REC[i]||{},a=r[0],b=r[1],w=a&&b?(a.t<=b.t?0:1):a?0:b?1:-1;
+    return `<span class="rec">${[0,1].map(k=>`${w===k?'<b>♛</b> ':''}${N[k]} ${r[k]?r[k].t.toFixed(1)+'초':'–'}`).join(' · ')}</span>`};
   ov.innerHTML=`<div class="card"><h1>주차 연습장</h1><p class="sub">하늘에서 본 모습과 운전석 미러를 같이 보면서, 후진부터 차근차근 연습해요.</p>
-  <div class="lvgrid">${LEVELS.map((l,i)=>`<button class="lv" data-i="${i}">${tagOf(typeOf(i))}<b>${i+1}. ${l.name.replace(/^[^ ]+ [①-⑤] /,'')}</b><small>${l.desc.split('.')[0]}</small><span class="st">${stars[i]?starStr(stars[i]):'<s>☆☆☆</s>'}</span></button>`).join('')}</div>
+  <div class="bar"><div class="seg">${N.map((n,k)=>`<button data-p="${k}" class="${PL.cur===k?'on':''}">${n}</button>`).join('')}</div><button class="ed" id="oName">이름 바꾸기</button>
+  <div class="seg"><button data-m="0" class="${PL.ch?'':'on'}">연습 모드</button><button data-m="1" class="${PL.ch?'on':''}">도전 모드</button></div></div>
+  ${PL.ch?`<p class="sub">도전 모드: 단계마다 제한 시간이 있고, 긁히면 ${PEN}초가 깎여요. 안내 점선은 없어요. 가장 빨리 넣은 기록이 남고, 더 빠른 사람에게 ♛.</p>`:''}
+  <div class="lvgrid">${LEVELS.map((l,i)=>`<button class="lv" data-i="${i}">${tagOf(typeOf(i))}<b>${i+1}. ${l.name.replace(/^[^ ]+ [①-⑤] /,'')}</b><small>${l.desc.split('.')[0]}</small>${PL.ch?`<span class="lim">제한 ${TL[i]}초</span>${recOf(i)}`:`<span class="st">${stars[i]?starStr(stars[i]):'<s>☆☆☆</s>'}</span>`}</button>`).join('')}</div>
   <div class="how"><div><b>왼손 · 핸들</b><br>왼쪽 아래 핸들을 손가락으로 돌려요. 끝까지 약 1.5바퀴. 손을 떼고 달리면 진짜 차처럼 저절로 풀리니, 꺾은 채로 가려면 손가락을 대고 있어요.</div><div><b>오른손 · 기어와 페달</b><br>P 주차, R 후진, N 중립, D 전진. 아무것도 안 밟으면 진짜 차처럼 천천히 굴러가요.</div><div><b>노란 선 = 내 차가 갈 길</b><br>주황 점선은 앞머리(또는 안쪽 뒷부분)가 휘는 길. 빨간 차 모양이 보이면 거기서 닿아요.</div></div></div>`;
-  ov.querySelectorAll('.lv').forEach(b=>b.onclick=()=>{tryFull();showIntro(+b.dataset.i)})}
+  ov.querySelectorAll('.lv').forEach(b=>b.onclick=()=>{tryFull();showIntro(+b.dataset.i)});
+  ov.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{PL.cur=+b.dataset.p;savePL();showMenu()});
+  ov.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{PL.ch=b.dataset.m==='1';savePL();showMenu()});
+  $('#oName').onclick=showNames}
+function showNames(){ov.innerHTML=`<div class="card"><h2>플레이어 이름</h2>${[0,1].map(k=>`<p><input class="nm" id="nm${k}" maxlength="8" value="${esc(PL.names[k])}"></p>`).join('')}
+  <div class="row"><button class="btn pri" id="oSave">저장</button><button class="btn" id="oMenu">취소</button></div></div>`;
+  $('#oSave').onclick=()=>{[0,1].forEach(k=>{const v=$('#nm'+k).value.trim();if(v)PL.names[k]=v.slice(0,8)});savePL();showMenu()};$('#oMenu').onclick=showMenu}
 function tipsFor(lv){const t=lv.turn,o=t==='오른쪽'?'왼쪽':'오른쪽';
   if(lv.type==='rev')return[`칸을 지나 차 한 대 반쯤 앞으로 가서 멈춰요${lv.guide?' (노란 점선 자리)':''}.`,`멈춘 채로 핸들을 ${t} 끝까지 돌리고 기어 R.`,`천천히 후진하면 꼬리가 ${t}으로 칸에 들어가요. ${t} 미러로 칸 선과 옆 차를 보세요.`,'차가 칸과 나란해지면 핸들을 가운데로 풀고 똑바로 내려가요.',`꼬리가 ${o}쪽 차에 가까우면: 멈추고 D로 살짝 나와 다시.`];
   if(lv.type==='fwd')return[`칸 입구보다 조금 앞에서, 통로 ${o}쪽으로 붙어 천천히 가요.`,`칸 앞쪽 선이 운전석 옆에 올 무렵 핸들을 ${t} 끝까지.`,'앞으로 꺾을 땐 뒷바퀴가 안쪽으로 더 붙어 돌아요. 안쪽 옆구리 조심.','차가 칸과 나란해지면 핸들을 풀고, 앞이 칸 끝에 오면 멈춰서 P.'];
@@ -436,8 +458,9 @@ function showIntro(i){load(i);MODE='intro';ov.className='show';const lv=LV;
   ov.innerHTML=`<div class="card"><p>${tagOf(lv.type)} ${i+1} / ${LEVELS.length}단계</p><h1>${LEVELS[i].name}</h1><p class="sub">${LEVELS[i].desc}</p>
   <div class="key">${key}</div><h3>이렇게 해 보세요</h3><ol>${tipsFor(lv).map(t=>`<li>${t}</li>`).join('')}</ol>
   <p class="sub">노란 칸 안에 차를 넣고 기어를 P로 바꾸면 성공이에요.</p>
+  ${PL.ch?`<div class="key">도전 모드 · ${esc(PL.names[PL.cur])} · 제한 ${TL[i]}초 · 긁히면 −${PEN}초 · 안내 점선 없음${REC[i]&&REC[i][PL.cur]?` · 내 최고 ${REC[i][PL.cur].t.toFixed(1)}초`:''}</div>`:''}
   <div class="row"><button class="btn pri" id="oGo">시작</button><button class="btn" id="oMenu">단계 목록</button></div></div>`;
-  $('#oGo').onclick=()=>{ov.className='';MODE='play';$('#lvname').textContent=`${i+1}. ${LEVELS[i].name}`};$('#oMenu').onclick=showMenu}
+  $('#oGo').onclick=()=>{ov.className='';MODE='play';$('#lvname').textContent=`${PL.ch?esc(PL.names[PL.cur])+' · ':''}${i+1}. ${LEVELS[i].name}`};$('#oMenu').onclick=showMenu}
 function showCrash(){MODE='crash';ov.className='show';const ex=CRASH.ex;
   ov.innerHTML=`<div class="crash"><div class="rbox"><canvas id="rc"></canvas><span class="rtag">하늘에서 본 다시보기 · 빨간 선 = 닿은 부분이 지나온 길</span></div>
   <div class="ctext"><h2>앗, 긁혔어요</h2><p class="what">${ex.what}</p><h3>왜 그랬을까</h3><p>${ex.why}</p><h3>다음엔 이렇게</h3><p>${ex.next}</p>
@@ -455,17 +478,23 @@ function drawReplay(now){const rc=$('#rc');if(!rc||!rc._w)return;const c=rc.getC
   c.font='900 13px "Gothic A1",sans-serif';c.textAlign='left';c.fillStyle='#fff';c.fillText(`기어 ${f.gear} · 핸들 ${dirOf(f.wheel)?dirOf(f.wheel)+' '+(Math.abs(f.wheel)/360).toFixed(1)+'바퀴':'가운데'}`,12,H-14)}
 function done(){MODE='done';let st=3;if(S.scr>0)st--;if(S.scr>2)st--;if(S.sw>3)st--;st=Math.max(1,st);
   if(!(stars[LI]>=st)){stars[LI]=st;try{localStorage.setItem(STKEY,JSON.stringify(stars))}catch(e){}}
-  const nx=LI+1<LEVELS.length;ov.className='show';
-  ov.innerHTML=`<div class="card"><h1>주차 성공!</h1><div class="stars">${starStr(st)}</div>
+  const nx=LI+1<LEVELS.length;ov.className='show';let chx='';
+  if(PL.ch){const tm=S.t+PEN*S.scr,r=REC[LI]=REC[LI]||{},me=PL.cur,ot=1-me,prev=r[me],best=!prev||tm<prev.t;if(best)r[me]={t:tm,st};savePL();
+    const o=r[ot],N=PL.names.map(esc);chx=`<div class="key">${N[me]} 기록 ${tm.toFixed(1)}초 (제한 ${TL[LI]}초${S.scr?`, 긁힘 −${PEN*S.scr}초 포함`:''})${best?' · 내 최고 기록!':` · 내 최고 ${prev.t.toFixed(1)}초`}<br>${o?(r[me].t<=o.t?`♛ ${esc(jo(PL.names[me],'가','이'))} 앞서요 (${N[ot]} ${o.t.toFixed(1)}초)`:`${N[ot]} 기록 ${o.t.toFixed(1)}초보다 ${(r[me].t-o.t).toFixed(1)}초 느려요`):`${esc(jo(PL.names[ot],'는','은'))} 아직 기록이 없어요`}</div>`}
+  ov.innerHTML=`<div class="card"><h1>주차 성공!</h1><div class="stars">${starStr(st)}</div>${chx}
   <p class="sub">걸린 시간 ${Math.round(S.t)}초 · 긁힘 ${S.scr}번 · 앞뒤로 바꾼 횟수 ${S.sw}번</p>
   <p>${S.scr?'긁힌 곳 설명을 떠올리며 한 번 더 해 보면 금방 늘어요.':'한 번도 안 긁혔어요. 아주 잘했어요!'}</p>
   <div class="row">${nx?'<button class="btn pri" id="oNext">다음 단계</button>':''}<button class="btn" id="oRe">한 번 더</button><button class="btn" id="oMenu">단계 목록</button></div></div>`;
   if(nx)$('#oNext').onclick=()=>showIntro(LI+1);$('#oRe').onclick=()=>showIntro(LI);$('#oMenu').onclick=showMenu}
+function timeout(){MODE='done';S.v=0;ov.className='show';
+  ov.innerHTML=`<div class="card"><h1>시간 초과</h1><p class="sub">${TL[LI]}초 안에 넣지 못했어요${S.scr?` (긁힘 ${S.scr}번, −${PEN*S.scr}초)`:''}.</p><p>서두르다 긁히면 10초씩 깎여요. 천천히 정확하게 한 번에 넣는 게 결국 제일 빨라요.</p>
+  <div class="row"><button class="btn pri" id="oRe">다시 도전</button><button class="btn" id="oPr">연습 모드로 해 보기</button><button class="btn" id="oMenu">단계 목록</button></div></div>`;
+  $('#oRe').onclick=()=>showIntro(LI);$('#oPr').onclick=()=>{PL.ch=false;savePL();showIntro(LI)};$('#oMenu').onclick=showMenu}
 function tryFull(){try{const d=document.documentElement;if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen().then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})).catch(()=>{})}catch(e){}}
 // ----- loop -----
 let last=performance.now();
 function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
-  try{if(MODE==='play'){update(dt);if(MODE==='play'){PV=calcPV();const ps=parkState();if(ps.inside&&ps.ok&&!ps.wrong&&S.gear==='P')done()}}
+  try{if(MODE==='play'){update(dt);if(MODE==='play'){PV=calcPV();const ps=parkState();if(ps.inside&&ps.ok&&!ps.wrong&&S.gear==='P')done();else if(PL.ch&&left()<=0)timeout()}}
     if(LV&&S&&MODE!=='menu'&&MODE!=='crash'){if(!tv._w)fit(tv);if(!dv._w)fit(dv);drawTop(tc,tv._w,tv._h,camFor(S,tv._w,tv._h,HU),S,{live:true});drawDriver();uiFrame()}
     if(MODE==='crash')drawReplay(now)}catch(err){console.error(err)}
   requestAnimationFrame(loop)}

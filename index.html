@@ -22,6 +22,7 @@
 :root{color-scheme:dark;--ink:#f3f4f6;--paint:#ffd23f;--go:#22b573;--stop:#ff4d3d}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{margin:0;height:100%;background:#16181b;color:var(--ink);font:15px/1.45 'Gothic A1',system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:focus-visible{outline:3px solid var(--paint);outline-offset:2px}
@@ -86,7 +87,7 @@ ol{margin:6px 0;padding-left:22px}li{margin:3px 0}
 #rot{position:fixed;inset:0;display:none;z-index:9;background:#16181b;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:24px;font-weight:900;font-size:20px}
 #rot svg{width:90px;height:90px}
 @media (orientation:portrait) and (max-width:900px){#rot{display:flex}}
-@media (max-height:430px){#coach{top:44px;padding:4px 10px;font-size:12px;border-width:1.5px}h1{font-size:24px}h2{font-size:18px}h3{font-size:13px;margin-top:8px}.ctext p,.card p,li{font-size:13px}.ctext .what{font-size:14px}.stars{font-size:28px}.btn{min-height:40px;font-size:14px}.key{font-size:13px;padding:6px 10px}.lv{min-height:76px}.tb{height:32px;padding:0 8px;font-size:12px}#legend{display:none}}
+@media (max-height:430px){#coach{top:44px;padding:3px 10px;font-size:11px;border-width:1.5px;border-radius:10px}h1{font-size:22px}h2{font-size:18px}h3{font-size:13px;margin-top:8px}.ctext p,.card p,li{font-size:13px}.ctext .what{font-size:14px}.stars{font-size:28px}.btn{min-height:40px;font-size:14px}.key{font-size:13px;padding:6px 10px}.lv{min-height:76px}.tb{height:32px;padding:0 8px;font-size:12px}#legend{display:none}}
 @media (prefers-reduced-motion:reduce){.pd.on{transform:none}}
 </style></head><body>
 <div id="app">

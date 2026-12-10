@@ -436,7 +436,7 @@ const starStr=n=>'★'.repeat(n)+`<s>${'★'.repeat(3-n)}</s>`;
 function showMenu(){MODE='menu';ov.className='show';
   const N=PL.names.map(esc),recOf=i=>{const r=REC[i]||{},a=r[0],b=r[1],w=a&&b?(a.t<=b.t?0:1):a?0:b?1:-1;
     return `<span class="rec">${[0,1].map(k=>`${w===k?'<b>♛</b> ':''}${N[k]} ${r[k]?r[k].t.toFixed(1)+'초':'–'}`).join(' · ')}</span>`};
-  ov.innerHTML=`<div class="card"><h1>주차 연습장</h1><p class="sub">하늘에서 본 모습과 운전석 미러를 같이 보면서, 후진부터 차근차근 연습해요.</p>
+  ov.innerHTML=`<div class="card"><h1>주차 연습장</h1><p class="sub">하늘에서 본 모습과 운전석 미러를 같이 보면서, 후진부터 차근차근 연습해요. <small style="color:#778">v6</small></p>
   <div class="bar"><div class="seg">${N.map((n,k)=>`<button data-p="${k}" class="${PL.cur===k?'on':''}">${n}</button>`).join('')}</div><button class="ed" id="oName">이름 바꾸기</button>
   <div class="seg"><button data-m="0" class="${PL.ch?'':'on'}">연습 모드</button><button data-m="1" class="${PL.ch?'on':''}">도전 모드</button></div></div>
   ${PL.ch?`<p class="sub">도전 모드: 단계마다 제한 시간이 있고, 긁히면 ${PEN}초가 깎여요. 안내 점선은 없어요. 가장 빨리 넣은 기록이 남고, 더 빠른 사람에게 ♛.</p>`:''}

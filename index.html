@@ -35,7 +35,7 @@ canvas{display:block}
 #scr{background:#000a;padding:2px 9px;border-radius:99px;font-size:12px;white-space:nowrap}
 #btns{position:absolute;right:8px;top:6px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:55%}
 .tb{background:#000c;border:1px solid #ffffff38;border-radius:10px;padding:0 10px;height:36px;font-size:13px;font-weight:700;white-space:nowrap}
-#coach{position:absolute;left:50%;top:50px;transform:translateX(-50%);width:max-content;max-width:min(94%,600px);background:#101214ee;border:2px solid var(--paint);border-radius:14px;padding:7px 14px;font-weight:900;font-size:clamp(14px,2.2vw,18px);line-height:1.35;text-align:center;pointer-events:none;text-wrap:balance}
+#coach{position:absolute;left:50%;top:50px;transform:translateX(-50%);width:max-content;max-width:min(94%,600px);background:#101214ee;border:2px solid var(--paint);border-radius:14px;padding:7px 14px;font-weight:700;font-size:clamp(12px,1.7vw,15px);line-height:1.35;text-align:center;pointer-events:none;text-wrap:balance}
 #coach.warn{border-color:var(--stop);color:#ffe0db}#coach.good{border-color:var(--go);color:#dcffec}
 #legend{position:absolute;right:8px;bottom:8px;background:#000a;border-radius:10px;padding:5px 9px;font-size:12px;line-height:1.5;pointer-events:none}
 #legend i{display:inline-block;width:18px;height:0;border-top:3px solid var(--paint);vertical-align:middle;margin-right:5px}
@@ -46,8 +46,8 @@ canvas{display:block}
 #side{display:grid;grid-template-rows:minmax(0,1.3fr) minmax(0,1fr);background:#0d0e10}
 #drvw{position:relative}#dv{position:absolute;inset:0;width:100%;height:100%}
 #ctl{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.7fr);gap:8px;padding:8px}
-#gear{display:grid;grid-template-rows:repeat(4,minmax(0,1fr));gap:4px;background:#1f2226;border-radius:14px;padding:5px;border:1px solid #33373c}
-#gear button{border:0;border-radius:9px;background:#2b2f34;font-size:clamp(16px,4vh,24px);font-weight:900;color:#8c939b;min-height:0}
+#gear{touch-action:none;display:grid;grid-template-rows:repeat(4,minmax(0,1fr));gap:4px;background:#1f2226;border-radius:14px;padding:5px;border:1px solid #33373c}
+#gear button{pointer-events:none;border:0;border-radius:9px;background:#2b2f34;font-size:clamp(16px,4vh,24px);font-weight:900;color:#8c939b;min-height:0}
 #gear button.on{background:var(--paint);color:#111}
 #gear button[data-g=R].on{background:#ff8a3d}
 #ped{display:grid;grid-template-columns:1.35fr 1fr;gap:8px}
@@ -86,7 +86,7 @@ ol{margin:6px 0;padding-left:22px}li{margin:3px 0}
 #rot{position:fixed;inset:0;display:none;z-index:9;background:#16181b;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:24px;font-weight:900;font-size:20px}
 #rot svg{width:90px;height:90px}
 @media (orientation:portrait) and (max-width:900px){#rot{display:flex}}
-@media (max-height:430px){#coach{top:46px;padding:5px 10px}.tb{height:32px;padding:0 8px;font-size:12px}#legend{display:none}}
+@media (max-height:430px){#coach{top:44px;padding:4px 10px;font-size:12px;border-width:1.5px}h1{font-size:24px}h2{font-size:18px}h3{font-size:13px;margin-top:8px}.ctext p,.card p,li{font-size:13px}.ctext .what{font-size:14px}.stars{font-size:28px}.btn{min-height:40px;font-size:14px}.key{font-size:13px;padding:6px 10px}.lv{min-height:76px}.tb{height:32px;padding:0 8px;font-size:12px}#legend{display:none}}
 @media (prefers-reduced-motion:reduce){.pd.on{transform:none}}
 </style></head><body>
 <div id="app">
@@ -246,7 +246,7 @@ function parkState(){const sp=LV.spot,c=Math.cos(sp.a),s=Math.sin(sp.a);
   const inside=rectPoly(myRect(S)).every(q=>{const dx=q[0]-sp.x,dy=q[1]-sp.y;return Math.abs(dx*c+dy*s)<=sp.hl+0.06&&Math.abs(-dx*s+dy*c)<=sp.hw+0.06});
   const e=wrap(S.th-LV.want),deg=Math.abs(e)/D2R;return{inside,deg,ok:deg<(LV.type==='par'?6:8),wrong:Math.abs(wrap(e+PI))/D2R<25}}
 function setGear(g){if(MODE!=='play'||g===S.gear)return;
-  if(Math.abs(S.v)>0.2&&(g==='P'||(g==='R'&&S.v>0)||(g==='D'&&S.v<0))){say('warn','차가 완전히 멈춘 뒤에 바꾸세요 (브레이크)',1500);return}
+  if(Math.abs(S.v)>0.05&&(g==='P'||(g==='R'&&S.v>0)||(g==='D'&&S.v<0)))S.v=0;
   if(g==='R'||g==='D'){if(S.lastDir&&S.lastDir!==g)S.sw++;S.lastDir=g}
   S.gear=g;if(g==='P')S.v=0;uiGear()}
 function crash(q,o,P){const cp=contactPt(P,o.poly)||[(q.x+o.x)/2,(q.y+o.y)/2],c=Math.cos(q.th),s=Math.sin(q.th),dx=cp[0]-q.x,dy=cp[1]-q.y;
@@ -394,7 +394,10 @@ const wEnd=e=>{if(wp&&e.pointerId===wp.id)wp=null};wEl.addEventListener('pointer
 function pedal(el,k){const on=v=>{if(S)S[k]=v;el.classList.toggle('on',v)};el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);on(true)});
   ['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,()=>on(false)));el.addEventListener('contextmenu',e=>e.preventDefault())}
 pedal($('#brk'),'brake');pedal($('#gas'),'gas');
-document.querySelectorAll('#gear button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();setGear(b.dataset.g)}));
+{const gEl=$('#gear'),pick=e=>{const r=gEl.getBoundingClientRect();setGear('PRND'[clamp(Math.floor((e.clientY-r.top)/r.height*4),0,3)])};let gid=null;
+gEl.addEventListener('pointerdown',e=>{e.preventDefault();gid=e.pointerId;try{gEl.setPointerCapture(e.pointerId)}catch(_){}pick(e)});
+gEl.addEventListener('pointermove',e=>{if(e.pointerId===gid)pick(e)});
+['pointerup','pointercancel'].forEach(t=>gEl.addEventListener(t,e=>{if(e.pointerId===gid)gid=null}))}
 function uiGear(){document.querySelectorAll('#gear button').forEach(b=>b.classList.toggle('on',S&&b.dataset.g===S.gear))}
 function uiView(){$('#bView').textContent=HU?'하늘뷰: 내 차 기준':'하늘뷰: 지도 고정'}
 $('#bView').onclick=()=>{HU=!HU;uiView()};

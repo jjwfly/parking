@@ -101,6 +101,7 @@ ol{margin:6px 0;padding-left:22px}li{margin:3px 0}
     <div id="hud"><b id="lvname">주차 연습장</b><span id="scr">긁힘 0</span><span id="tmr"></span></div>
     <div id="btns">
       <button class="tb" id="bView">하늘뷰: 내 차 기준</button>
+      <button class="tb" id="bSnd">소리 켜짐</button>
       <button class="tb" id="bRe">다시</button>
       <button class="tb" id="bMenu">단계</button>
     </div>
@@ -244,7 +245,7 @@ function update(dt){
   const brake=S.brake||keys.ArrowDown||keys[' '],gas=S.gas||keys.ArrowUp;let v=S.v;
   if(gas)S.hold=false;
   if(S.gear==='P')v=0;
-  else if(brake){const k=7*dt;v=Math.abs(v)<=k?0:v-Math.sign(v)*k;if(v===0)S.hold=true}
+  else if(brake){const k=7*dt;v=Math.abs(v)<=k?0:v-Math.sign(v)*k;if(v===0&&!S.hold){S.hold=true;if(S.gear!=='N')SND.ding()}}
   else if(S.hold)v=0;
   else if(S.gear==='N'){const k=0.6*dt;v=Math.abs(v)<=k?0:v-Math.sign(v)*k}
   else{const tg=S.gear==='D'?(gas?2.2:0.75):(gas?-1.6:-0.6);v+=clamp(tg-v,-4*dt,1.4*dt)}
@@ -261,9 +262,9 @@ function parkState(){const sp=LV.spot,c=Math.cos(sp.a),s=Math.sin(sp.a);
 function setGear(g){if(MODE!=='play'||g===S.gear)return;
   if(Math.abs(S.v)>0.05&&(g==='P'||(g==='R'&&S.v>0)||(g==='D'&&S.v<0))){S.v=0;S.hold=true}
   if(g==='R'||g==='D'){if(S.lastDir&&S.lastDir!==g)S.sw++;S.lastDir=g}
-  S.gear=g;if(g==='P')S.v=0;uiGear()}
+  S.gear=g;if(g==='P')S.v=0;SND.click();uiGear()}
 function crash(q,o,P){const cp=contactPt(P,o.poly)||[(q.x+o.x)/2,(q.y+o.y)/2],c=Math.cos(q.th),s=Math.sin(q.th),dx=cp[0]-q.x,dy=cp[1]-q.y;
-  const u=dx*c+dy*s,w=-dx*s+dy*c;S.v=0;S.scr++;
+  const u=dx*c+dy*s,w=-dx*s+dy*c;S.v=0;S.scr++;SND.scrape();
   const hist=HIST.slice();hist.push({...q,wheel:S.wheel,gear:S.gear,t:S.t+0.02});
   CRASH={pose:{...q,wheel:S.wheel},o,cp,u,w,hist,t0:performance.now(),ex:explain({u,w,gear:S.gear,wheel:S.wheel,o})};
   try{navigator.vibrate&&navigator.vibrate(150)}catch(e){}
@@ -403,22 +404,51 @@ function drawDriver(){const W=dv._w,H=dv._h;if(!W)return;dc.setTransform(DPR,0,0
   mirror(dc,W-mw-W*0.012,my,mw,mh,at(2.0,-1.08,1.12),S.th+PI+0.2,(rgt?20:8)*D2R,rgt?'오른쪽 미러 (후진: 아래로)':'오른쪽 미러','body');
   mirror(dc,W*0.32,H*0.025,W*0.36,H*0.19,at(1.3,0,1.42),S.th+PI,3*D2R,'룸미러',null)}
 // ----- controls -----
+const SND={ctx:null,on:true,next:0,lastTick:-1,
+  unlock(){try{if(!this.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;this.ctx=new A()}if(this.ctx.state!=='running')this.ctx.resume();
+    if(!this._u){this._u=1;const b=this.ctx.createBuffer(1,1,22050),s=this.ctx.createBufferSource();s.buffer=b;s.connect(this.ctx.destination);s.start(0)}}catch(e){}},
+  tone(f,d,v=0.15,type='sine',at=0){const c=this.ctx;if(!c||!this.on||c.state!=='running')return;const t=c.currentTime+at,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+0.008);g.gain.setValueAtTime(v,t+Math.max(0.01,d-0.03));g.gain.linearRampToValueAtTime(0,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+0.02)},
+  noise(d,v,f1,f2){const c=this.ctx;if(!c||!this.on||c.state!=='running')return;const n=Math.floor(c.sampleRate*d),b=c.createBuffer(1,n,c.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n);
+    const s=c.createBufferSource(),fl=c.createBiquadFilter(),g=c.createGain();s.buffer=b;fl.type='bandpass';fl.Q.value=3;fl.frequency.setValueAtTime(f1,c.currentTime);fl.frequency.linearRampToValueAtTime(f2,c.currentTime+d);g.gain.value=v;s.connect(fl);fl.connect(g);g.connect(c.destination);s.start()},
+  click(){this.noise(0.035,0.5,2500,1800)},ding(){this.tone(1320,0.18,0.12)},
+  scrape(){this.noise(0.6,0.9,900,2600);this.tone(180,0.35,0.12,'sawtooth')},
+  fanfare(){[523,659,784,1047].forEach((f,i)=>this.tone(f,i===3?0.45:0.16,0.14,'triangle',i*0.14))},
+  buzz(){this.tone(150,0.6,0.15,'square')},tick(){this.tone(2000,0.04,0.1,'square')}};
+try{SND.on=localStorage.getItem('parking-sound')!=='0'}catch(e){}
+function clearance(){const r=myRect(S);for(const[m,b]of[[0.3,0],[0.6,1],[1.0,2],[1.5,3]]){const P=rectPoly({...r,hl:r.hl+m,hw:r.hw+m*0.6});if(hitObs(P,LV.obs))return b}return 4}
+function soundFrame(){const c=SND.ctx;if(!c||!SND.on||c.state!=='running'||!S)return;const now=c.currentTime;
+  if(PL.ch&&MODE==='play'){const l=Math.ceil(left());if(l<=10&&l>0&&l!==SND.lastTick){SND.lastTick=l;SND.tick()}}
+  if(MODE!=='play'||(S.gear!=='R'&&S.gear!=='D')){SND.next=0;return}
+  const b=clearance(),iv=[0.1,0.16,0.32,0.55,S.gear==='R'?1.0:0][b];if(!iv){SND.next=0;return}
+  if(now>=SND.next){if(b===0)SND.tone(1900,0.11,0.13);else if(b<4)SND.tone(1700,0.09,0.13);else SND.tone(950,0.28,0.09,'square');SND.next=now+iv}}
+const TOUCH='ontouchstart' in window;
+function bindIn(el,h){if(TOUCH){const own=new Set();
+    el.addEventListener('touchstart',e=>{e.preventDefault();SND.unlock();for(const t of e.changedTouches){own.add(t.identifier);h.down(t.clientX,t.clientY,t.identifier)}},{passive:false});
+    el.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(own.has(t.identifier))h.move&&h.move(t.clientX,t.clientY,t.identifier)},{passive:false});
+    const end=e=>{e.preventDefault();for(const t of e.changedTouches)if(own.delete(t.identifier))h.up&&h.up(t.identifier)};el.addEventListener('touchend',end,{passive:false});el.addEventListener('touchcancel',end,{passive:false})}
+  else{el.addEventListener('pointerdown',e=>{e.preventDefault();SND.unlock();try{el.setPointerCapture(e.pointerId)}catch(_){}h.down(e.clientX,e.clientY,e.pointerId)});
+    el.addEventListener('pointermove',e=>{h.move&&h.move(e.clientX,e.clientY,e.pointerId)});
+    ['pointerup','pointercancel'].forEach(t=>el.addEventListener(t,e=>{h.up&&h.up(e.pointerId)}))}
+  el.addEventListener('contextmenu',e=>e.preventDefault())}
 const wEl=$('#wheel'),wSvg=$('#wsvg');let wp=null;
-wEl.addEventListener('pointerdown',e=>{e.preventDefault();wEl.setPointerCapture(e.pointerId);const r=wSvg.getBoundingClientRect();wp={id:e.pointerId,cx:r.left+r.width/2,cy:r.top+r.height/2};wp.a=Math.atan2(e.clientY-wp.cy,e.clientX-wp.cx)});
-wEl.addEventListener('pointermove',e=>{if(!wp||e.pointerId!==wp.id||MODE!=='play')return;const a=Math.atan2(e.clientY-wp.cy,e.clientX-wp.cx);let da=(a-wp.a)/D2R;da=((da+540)%360)-180;S.wheel=clamp(S.wheel+da,-WMAX,WMAX);wp.a=a});
-const wEnd=e=>{if(wp&&e.pointerId===wp.id)wp=null};wEl.addEventListener('pointerup',wEnd);wEl.addEventListener('pointercancel',wEnd);
-function pedal(el,k){const on=v=>{if(S)S[k]=v;el.classList.toggle('on',v)};el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);on(true)});
-  ['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,()=>on(false)));el.addEventListener('contextmenu',e=>e.preventDefault())}
+bindIn(wEl,{down(x,y,id){if(wp)return;const r=wSvg.getBoundingClientRect();wp={id,cx:r.left+r.width/2,cy:r.top+r.height/2};wp.a=Math.atan2(y-wp.cy,x-wp.cx)},
+  move(x,y,id){if(!wp||id!==wp.id||MODE!=='play')return;const a=Math.atan2(y-wp.cy,x-wp.cx);let da=(a-wp.a)/D2R;da=((da+540)%360)-180;S.wheel=clamp(S.wheel+da,-WMAX,WMAX);wp.a=a},
+  up(id){if(wp&&id===wp.id)wp=null}});
+function pedal(el,k){let n=0;const on=v=>{if(S)S[k]=v;el.classList.toggle('on',v)};bindIn(el,{down(){n++;on(true)},up(){n=Math.max(0,n-1);if(!n)on(false)}})}
 pedal($('#brk'),'brake');pedal($('#gas'),'gas');
-{const gEl=$('#gear'),pick=e=>{const r=gEl.getBoundingClientRect();setGear('PRND'[clamp(Math.floor((e.clientY-r.top)/r.height*4),0,3)])};let gid=null;
-gEl.addEventListener('pointerdown',e=>{e.preventDefault();gid=e.pointerId;try{gEl.setPointerCapture(e.pointerId)}catch(_){}pick(e)});
-gEl.addEventListener('pointermove',e=>{if(e.pointerId===gid)pick(e)});
-['pointerup','pointercancel'].forEach(t=>gEl.addEventListener(t,e=>{if(e.pointerId===gid)gid=null}))}
+{const gEl=$('#gear');let gid=null;const pick=y=>{const r=gEl.getBoundingClientRect();setGear('PRND'[clamp(Math.floor((y-r.top)/r.height*4),0,3)])};
+  bindIn(gEl,{down(x,y,id){gid=id;pick(y)},move(x,y,id){if(id===gid)pick(y)},up(id){if(id===gid)gid=null}})}
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+$('#app').addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault());
+document.addEventListener('touchstart',()=>SND.unlock(),{passive:true});document.addEventListener('pointerdown',()=>SND.unlock());
 function uiGear(){document.querySelectorAll('#gear button').forEach(b=>b.classList.toggle('on',S&&b.dataset.g===S.gear))}
 function uiView(){$('#bView').textContent=HU?'하늘뷰: 내 차 기준':'하늘뷰: 지도 고정'}
 $('#bView').onclick=()=>{HU=!HU;uiView()};
 $('#bRe').onclick=()=>{if(LV){reset();MODE='play'}};
 $('#bMenu').onclick=()=>showMenu();
+const uiSnd=()=>{$('#bSnd').textContent=SND.on?'소리 켜짐':'소리 꺼짐'};uiSnd();$('#bSnd').onclick=()=>{SND.on=!SND.on;try{localStorage.setItem('parking-sound',SND.on?'1':'0')}catch(e){}uiSnd();SND.unlock()};
 addEventListener('keydown',e=>{if(MODE!=='play')return;keys[e.key]=true;const g=e.key.toUpperCase();if('PRND'.includes(g)&&g.length===1)setGear(g);if(e.key.startsWith('Arrow')||e.key===' ')e.preventDefault()});
 addEventListener('keyup',e=>{keys[e.key]=false});
 let lastC='';
@@ -436,7 +466,7 @@ const starStr=n=>'★'.repeat(n)+`<s>${'★'.repeat(3-n)}</s>`;
 function showMenu(){MODE='menu';ov.className='show';
   const N=PL.names.map(esc),recOf=i=>{const r=REC[i]||{},a=r[0],b=r[1],w=a&&b?(a.t<=b.t?0:1):a?0:b?1:-1;
     return `<span class="rec">${[0,1].map(k=>`${w===k?'<b>♛</b> ':''}${N[k]} ${r[k]?r[k].t.toFixed(1)+'초':'–'}`).join(' · ')}</span>`};
-  ov.innerHTML=`<div class="card"><h1>주차 연습장</h1><p class="sub">하늘에서 내려다보면서, 후진부터 차근차근 연습해요. <small style="color:#778">v7</small></p>
+  ov.innerHTML=`<div class="card"><h1>주차 연습장</h1><p class="sub">하늘에서 내려다보면서, 후진부터 차근차근 연습해요. <small style="color:#778">v8</small></p>
   <div class="bar"><div class="seg">${N.map((n,k)=>`<button data-p="${k}" class="${PL.cur===k?'on':''}">${n}</button>`).join('')}</div><button class="ed" id="oName">이름 바꾸기</button>
   <div class="seg"><button data-m="0" class="${PL.ch?'':'on'}">연습 모드</button><button data-m="1" class="${PL.ch?'on':''}">도전 모드</button></div></div>
   ${PL.ch?`<p class="sub">도전 모드: 단계마다 제한 시간이 있고, 긁히면 ${PEN}초가 깎여요. 안내 점선은 없어요. 가장 빨리 넣은 기록이 남고, 더 빠른 사람에게 ♛.</p>`:''}
@@ -476,7 +506,7 @@ function drawReplay(now){const rc=$('#rc');if(!rc||!rc._w)return;const c=rc.getC
   const cam={x:C.cp[0],y:C.cp[1],rot:HU?C.pose.th-PI/2:0,sc:Math.min(W,H)/11};
   drawTop(c,W,H,cam,f,{trail:fr.slice(0,k+1).map(cs),flash:rt>=dur?C.cp:null});
   c.font='900 13px "Gothic A1",sans-serif';c.textAlign='left';c.fillStyle='#fff';c.fillText(`기어 ${f.gear} · 핸들 ${dirOf(f.wheel)?dirOf(f.wheel)+' '+(Math.abs(f.wheel)/360).toFixed(1)+'바퀴':'가운데'}`,12,H-14)}
-function done(){MODE='done';let st=3;if(S.scr>0)st--;if(S.scr>2)st--;if(S.sw>3)st--;st=Math.max(1,st);
+function done(){MODE='done';SND.fanfare();let st=3;if(S.scr>0)st--;if(S.scr>2)st--;if(S.sw>3)st--;st=Math.max(1,st);
   if(!(stars[LI]>=st)){stars[LI]=st;try{localStorage.setItem(STKEY,JSON.stringify(stars))}catch(e){}}
   const nx=LI+1<LEVELS.length;ov.className='show';let chx='';
   if(PL.ch){const tm=S.t+PEN*S.scr,r=REC[LI]=REC[LI]||{},me=PL.cur,ot=1-me,prev=r[me],best=!prev||tm<prev.t;if(best)r[me]={t:tm,st};savePL();
@@ -486,16 +516,16 @@ function done(){MODE='done';let st=3;if(S.scr>0)st--;if(S.scr>2)st--;if(S.sw>3)s
   <p>${S.scr?'긁힌 곳 설명을 떠올리며 한 번 더 해 보면 금방 늘어요.':'한 번도 안 긁혔어요. 아주 잘했어요!'}</p>
   <div class="row">${nx?'<button class="btn pri" id="oNext">다음 단계</button>':''}<button class="btn" id="oRe">한 번 더</button><button class="btn" id="oMenu">단계 목록</button></div></div>`;
   if(nx)$('#oNext').onclick=()=>showIntro(LI+1);$('#oRe').onclick=()=>showIntro(LI);$('#oMenu').onclick=showMenu}
-function timeout(){MODE='done';S.v=0;ov.className='show';
+function timeout(){MODE='done';SND.buzz();S.v=0;ov.className='show';
   ov.innerHTML=`<div class="card"><h1>시간 초과</h1><p class="sub">${TL[LI]}초 안에 넣지 못했어요${S.scr?` (긁힘 ${S.scr}번, −${PEN*S.scr}초)`:''}.</p><p>서두르다 긁히면 10초씩 깎여요. 천천히 정확하게 한 번에 넣는 게 결국 제일 빨라요.</p>
   <div class="row"><button class="btn pri" id="oRe">다시 도전</button><button class="btn" id="oPr">연습 모드로 해 보기</button><button class="btn" id="oMenu">단계 목록</button></div></div>`;
   $('#oRe').onclick=()=>showIntro(LI);$('#oPr').onclick=()=>{PL.ch=false;savePL();showIntro(LI)};$('#oMenu').onclick=showMenu}
-function tryFull(){try{const d=document.documentElement;if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen().then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})).catch(()=>{})}catch(e){}}
+function tryFull(){if(TOUCH&&/Mac|iPad|iPhone/.test(navigator.userAgent))return;try{const d=document.documentElement;if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen().then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})).catch(()=>{})}catch(e){}}
 // ----- loop -----
 let last=performance.now();
 function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
   try{if(MODE==='play'){update(dt);if(MODE==='play'){PV=calcPV();const ps=parkState();if(ps.inside&&ps.ok&&!ps.wrong&&S.gear==='P')done();else if(PL.ch&&left()<=0)timeout()}}
-    if(LV&&S&&MODE!=='menu'&&MODE!=='crash'){if(!tv._w)fit(tv);drawTop(tc,tv._w,tv._h,camFor(S,tv._w,tv._h,HU),S,{live:true});$('#hold').className=S.hold&&S.gear!=='P'?'on':'';uiFrame()}
+    if(LV&&S&&MODE!=='menu'&&MODE!=='crash'){if(!tv._w)fit(tv);drawTop(tc,tv._w,tv._h,camFor(S,tv._w,tv._h,HU),S,{live:true});$('#hold').className=S.hold&&S.gear!=='P'?'on':'';soundFrame();uiFrame()}
     if(MODE==='crash')drawReplay(now)}catch(err){console.error(err)}
   requestAnimationFrame(loop)}
 load(0);showMenu();requestAnimationFrame(loop);
